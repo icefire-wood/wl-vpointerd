@@ -25,13 +25,6 @@ jobs:
             apt_packages: '' # Standard gcc is already installed
             extra_flags: ''  # amd64 defaults to 4KB alignment anyway
 
-          - arch: aarch64
-            compiler: aarch64-linux-gnu-gcc
-            output_binary: wl-vpointerd-aarch64
-            apt_packages: gcc-aarch64-linux-gnu
-            # Force the cross-compiler to use a 4KB page size instead of 64KB to shrink file size
-            extra_flags: '-Wl,-z,max-page-size=4096'
-
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -48,8 +41,7 @@ jobs:
           # We inject the matrix.extra_flags to fix the AArch64 64KB bloat issue
           set -euo pipefail
           sudo apt-get install libwayland-dev
-          FLAGS="-Os -s -ffunction-sections -fdata-sections -Wl,--gc-sections ${{ matrix.extra_flags }} -lwayland-client"
-          pkg-config --cflags --libs wayland-client
+          FLAGS="-Os -s -ffunction-sections -fdata-sections -Wl,--gc-sections ${{ matrix.extra_flags }} -lwayland-client -lm"
           find . -name "*.c" -print0 | xargs -0 echo "${{ matrix.compiler }} $FLAGS -o ${{ matrix.output_binary }}"
           find . -name "*.c" -print0 | xargs -0 ${{ matrix.compiler }} $FLAGS -o ${{ matrix.output_binary }}
 
