@@ -11,38 +11,35 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build for ${{ matrix.arch }}
-    runs-on: ubuntu-latest
-
-    # We use a matrix strategy to easily build multiple architectures
+  build-multiarch:
     strategy:
       matrix:
         include:
-          - arch: amd64
+          - arch: x86_64
+            runner: ubuntu-latest
+            image: archlinux:base-devel
             compiler: gcc
-            output_binary: wl-vpointerd-amd64
-            apt_packages: '' # Standard gcc is already installed
-            extra_flags: ''  # amd64 defaults to 4KB alignment anyway
-
+            output_binary: wl-vpointerd
+            deps: 'wayland wlr-protocols wayland-protocols'
+            extra_flags: ''
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.image }}
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-
-      - name: Install cross-compiler (if needed)
-        if: matrix.apt_packages != ''
+      - uses: actions/checkout@v4
+      - name: upgrade os
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ${{ matrix.apt_packages }}
+          pacman -Syu --noconfirm
 
-      - name: Compile wl-vpointerd
+      - name: install deps
+        if: matrix.deps != ''
         run: |
-          # We use Arch Linux's standard compilation flags (-Os for size, -s to strip)
-          # We inject the matrix.extra_flags to fix the AArch64 64KB bloat issue
+          pacman -S --noconfirm --needed ${{ matrix.deps }}
+
+      - name: build
+        run: |
           set -euo pipefail
-          sudo apt-get install libwayland-dev
           FLAGS="-Os -s -ffunction-sections -fdata-sections -Wl,--gc-sections ${{ matrix.extra_flags }} -lwayland-client -lm"
-          find . -name "*.c" -print0 | xargs -0 echo "${{ matrix.compiler }} $FLAGS -o ${{ matrix.output_binary }}"
           find . -name "*.c" -print0 | xargs -0 ${{ matrix.compiler }} $FLAGS -o ${{ matrix.output_binary }}
 
       - name: Upload to GitHub Releases
